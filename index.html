@@ -4102,7 +4102,7 @@ async function leeXLSX(buf) {
   }
   return filas.filter(r => r.some(x => String(x).trim()));
 }
-const xmlDecE = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+const xmlDecE = s => s.replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
 async function leeArchivo(f) {
   const ext = f.name.split('.').pop().toLowerCase();
   const filas = ext === 'xlsx' ? await leeXLSX(await f.arrayBuffer()) : leeCSV(await f.text());
@@ -4369,7 +4369,7 @@ function tablaPreg(p) {
   const cab = cols ? cols.map(m => `<th>${esc(m.v)} <small>(n=${nPriv(m.n)})</small></th>`).join('') + `<th>${esc(t('Cambio'))}</th>` : `<th>n</th><th>%</th>`;
   const fila = o => cols ? cols.map(m => `<td>${m.oculto ? '—' : pc((m.it.find(z => z.v === o.v) || {pct: 0}).pct)}</td>`).join('') + `<td>${cols.some(m => m.oculto) ? '—' : difTx((cols[1].it.find(z => z.v === o.v) || {pct: 0}).pct - (cols[0].it.find(z => z.v === o.v) || {pct: 0}).pct, ' pp')}</td>` : `<td>${o.n}</td><td>${pc(o.pct)}</td>`;
   let h = `<table><thead><tr><th>${esc(t(p.tipo === 'escala' ? 'Valor' : 'Respuesta'))}</th>${cab}</tr></thead><tbody>${p.it.map(o => `<tr><td>${esc(o.v)}</td>${fila(o)}</tr>`).join('')}</tbody></table>`;
-  if (p.tipo === 'escala') h += `<p class="fa-resumen">${esc(t('Media {0} de {1} · {2} da {3} o más', f1(p.num.media), p.esc[1], pc(p.top2), p.esc[1] - 1))}${p.dif && p.dif.media != null ? ' · ' + esc(t('cambio en la media: {0}', difTx(p.dif.media, ''))) : ''}</p>`;
+  if (p.tipo === 'escala') h += `<p class="fa-resumen">${esc(t('Media {0} de {1} · {2} da {3} o más', f1(p.num.media), p.esc[1], pc(p.top2), p.esc[1] - 1))}${p.dif && Number.isFinite(p.dif.media) ? ' · ' + esc(t('cambio en la media: {0}', difTx(p.dif.media, ''))) : ''}</p>`;
   if (p.grp) h += `<details class="fa-det"><summary>${esc(t('Por grupos'))}</summary><table><thead><tr><th>${esc(t('Grupo'))}</th><th>n</th><th>${esc(t(p.num ? 'Media' : 'Respuesta más frecuente'))}</th></tr></thead><tbody>${p.grp.map(g => `<tr><td>${esc(g.v)}</td><td>${nPriv(g.n)}</td><td>${g.oculto ? esc(t('oculto (<{0})', MIN_GRUPO)) : p.num ? (g.num.n ? f1(g.num.media) : '—') : esc(g.it[0] ? `${g.it[0].v} (${pc(g.it[0].pct)})` : '—')}</td></tr>`).join('')}</tbody></table></details>`;
   return h;
 }
@@ -4450,7 +4450,7 @@ async function word() {
         if (p.tipo === 'numero') K.push(wTabla([[t('Respuestas'), t('Media'), t('Mediana'), t('Mínimo'), t('Máximo')], [String(p.n), f1(p.num.media), f1(p.num.mediana), f1(p.num.min), f1(p.num.max)]]));
         else if (p.mom && p.mom.length === 2) { const [a, b] = p.mom; K.push(wTabla([[t(p.tipo === 'escala' ? 'Valor' : 'Respuesta'), `${a.v} (n=${nPriv(a.n)})`, `${b.v} (n=${nPriv(b.n)})`, t('Cambio')], ...p.it.map(o => { const pa = a.oculto ? null : (a.it.find(z => z.v === o.v) || {pct: 0}).pct, pb = b.oculto ? null : (b.it.find(z => z.v === o.v) || {pct: 0}).pct; return [o.v, pa == null ? '—' : pc(pa), pb == null ? '—' : pc(pb), pa == null || pb == null ? '—' : difTx(pb - pa, ' pp')]; })])); }
         else K.push(wTabla([[t(p.tipo === 'escala' ? 'Valor' : 'Respuesta'), 'n', '%'], ...p.it.map(o => [o.v, String(o.n), pc(o.pct)])]));
-        if (p.tipo === 'escala') K.push(wPara(t('Media {0} de {1} · {2} da {3} o más', f1(p.num.media), p.esc[1], pc(p.top2), p.esc[1] - 1) + (p.dif && p.dif.media != null ? ' · ' + t('cambio en la media: {0}', difTx(p.dif.media, '')) : ''), {col: '33475B', plain: true}));
+        if (p.tipo === 'escala') K.push(wPara(t('Media {0} de {1} · {2} da {3} o más', f1(p.num.media), p.esc[1], pc(p.top2), p.esc[1] - 1) + (p.dif && Number.isFinite(p.dif.media) ? ' · ' + t('cambio en la media: {0}', difTx(p.dif.media, '')) : ''), {col: '33475B', plain: true}));
         if (p.grp) K.push(wPara(t('Por grupos'), {h: 3}), wTabla([[t('Grupo'), 'n', t(p.num ? 'Media' : 'Respuesta más frecuente')], ...p.grp.map(g => [g.v, nPriv(g.n), g.oculto ? t('oculto (<{0})', MIN_GRUPO) : p.num ? (g.num.n ? f1(g.num.media) : '—') : (g.it[0] ? `${g.it[0].v} (${pc(g.it[0].pct)})` : '—')])]));
       }
       if (com) parrafoCom(com.por[p.i]);
